@@ -17,7 +17,7 @@ env/
 logs/
 *.log
 airflow.db
-airflow-webserver.pid
+airflow-api-server.pid
 
 # Data files (potentially large)
 data/raw/*

@@ -35,7 +35,7 @@ default_args = {
 with DAG(
     dag_id="weather_etl_pipeline",
     description="ETL pipeline for weather data: extract, clean, analyze",
-    schedule_interval="@daily",
+    schedule="@daily",
     start_date=datetime(2024, 1, 1),
     catchup=False,
     default_args=default_args,

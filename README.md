@@ -63,7 +63,7 @@ weather-airflow-pipeline/
 │   └── airflow.cfg          # Airflow configuration overrides (placeholder)
 │
 ├── requirements.txt         # Python dependencies
-├── docker-compose.yml       # Docker Compose services (webserver + scheduler)
+├── docker-compose.yml       # Docker Compose services (api-server + scheduler + dag-processor + triggerer)
 ├── Dockerfile               # Custom Airflow image with dependencies
 ├── .env.example             # Environment variable template (copy to .env; do NOT commit .env)
 └── README.md
@@ -79,14 +79,14 @@ weather-airflow-pipeline/
 # 1. Copy the environment template and fill in your values
 cp .env.example .env
 
-# 2. Build the custom Airflow image
-docker compose build
+# 2. Start the metadata database
+docker compose up --build -d postgres
 
-# 3. Initialise the metadata database
+# 3. Run the Airflow database migration and create the admin user
 docker compose run --rm airflow-init
 
-# 4. Start the webserver and scheduler
-docker compose up
+# 4. Start the api-server, scheduler, dag-processor, and triggerer
+docker compose up -d api-server scheduler dag-processor triggerer
 
 # 5. Open the Airflow UI
 #    http://localhost:8080  (credentials from AIRFLOW_ADMIN_USERNAME / AIRFLOW_ADMIN_PASSWORD in .env)
@@ -99,21 +99,26 @@ docker compose up
 python -m venv .venv
 source .venv/bin/activate   # Windows: .venv\Scripts\activate
 
-# 2. Install dependencies
+# 2. Install Airflow 3.2.0 with constraints
+AIRFLOW_VERSION=3.2.0
+PYTHON_VERSION=$(python -c "import sys; print(f'{sys.version_info.major}.{sys.version_info.minor}')")
+pip install "apache-airflow==${AIRFLOW_VERSION}" --constraint "https://raw.githubusercontent.com/apache/airflow/constraints-${AIRFLOW_VERSION}/constraints-${PYTHON_VERSION}.txt"
+
+# 3. Install the project dependencies
 pip install -r requirements.txt
 
-# 3. Initialise Airflow (sets AIRFLOW_HOME to current directory)
+# 4. Initialise Airflow (sets AIRFLOW_HOME to current directory)
 export AIRFLOW_HOME=$(pwd)
 airflow db migrate
 
-# 4. Create an admin user
+# 5. Create an admin user
 airflow users create \
   --username "${AIRFLOW_ADMIN_USERNAME:-admin}" --password "${AIRFLOW_ADMIN_PASSWORD:-change_me}" \
   --firstname Air   --lastname Flow \
   --role Admin      --email admin@example.com
 
-# 5. Start the webserver and scheduler (two separate terminals)
-airflow webserver --port 8080
+# 6. Start the api-server and scheduler (two separate terminals)
+airflow api-server --port 8080
 airflow scheduler
 ```
 
