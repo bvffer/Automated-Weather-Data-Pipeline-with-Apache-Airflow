@@ -1,0 +1,12 @@
+# .airflowignore
+# Patterns listed here are excluded when Airflow scans this directory for DAGs.
+# See: https://airflow.apache.org/docs/apache-airflow/stable/administration-and-deployment/modules_management.html
+
+# Python cache directories
+__pycache__/
+
+# Log files
+*.log
+
+# Data folders (not DAG files)
+data/

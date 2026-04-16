@@ -1,0 +1,8 @@
+# requirements.txt
+# Minimal dependencies for the Weather Data Pipeline.
+# Install with: pip install -r requirements.txt
+
+apache-airflow
+pandas
+requests
+duckdb

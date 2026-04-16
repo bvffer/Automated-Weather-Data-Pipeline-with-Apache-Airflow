@@ -1,0 +1,70 @@
+# docker-compose.yml
+# Minimal placeholder for running Apache Airflow locally with Docker Compose.
+# Reference: https://airflow.apache.org/docs/apache-airflow/stable/howto/docker-compose/index.html
+#
+# NOTE: This is a structural placeholder. Replace the image value with your
+#       custom image name once you have built it from the Dockerfile.
+
+x-airflow-common: &airflow-common
+  # Use the custom image built from the project Dockerfile
+  # build: .
+  image: apache/airflow:2.9.1
+  env_file:
+    - .env   # copy .env.example to .env and fill in your values before running
+  volumes:
+    - ./dags:/opt/airflow/dags
+    - ./logs:/opt/airflow/logs
+    - ./plugins:/opt/airflow/plugins
+    - ./data:/opt/airflow/data
+  depends_on:
+    - postgres
+
+services:
+  # --------------------------------------------------------------------------
+  # Metadata database
+  # --------------------------------------------------------------------------
+  postgres:
+    image: postgres:15
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-airflow}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-airflow}
+      POSTGRES_DB: ${POSTGRES_DB:-airflow}
+    volumes:
+      - postgres-db-volume:/var/lib/postgresql/data
+
+  # --------------------------------------------------------------------------
+  # Airflow initialisation (migrates DB schema and creates the first admin user)
+  # --------------------------------------------------------------------------
+  airflow-init:
+    <<: *airflow-common
+    command: >
+      bash -c "airflow db migrate &&
+               airflow users create
+                 --username ${AIRFLOW_ADMIN_USERNAME:-airflow}
+                 --password ${AIRFLOW_ADMIN_PASSWORD:-airflow}
+                 --firstname Air
+                 --lastname Flow
+                 --role Admin
+                 --email ${AIRFLOW_ADMIN_EMAIL:-admin@example.com}"
+    restart: "no"
+
+  # --------------------------------------------------------------------------
+  # Airflow webserver  (UI at http://localhost:8080)
+  # --------------------------------------------------------------------------
+  webserver:
+    <<: *airflow-common
+    command: airflow webserver
+    ports:
+      - "${AIRFLOW_WEBSERVER_PORT:-8080}:8080"
+    restart: always
+
+  # --------------------------------------------------------------------------
+  # Airflow scheduler  (triggers and monitors DAG runs)
+  # --------------------------------------------------------------------------
+  scheduler:
+    <<: *airflow-common
+    command: airflow scheduler
+    restart: always
+
+volumes:
+  postgres-db-volume:
