@@ -2,7 +2,7 @@
   "city": "Cairo",
   "history_days_used": 2,
   "future_days_from_api": 2,
-  "generated_at": "2026-04-17T11:31:55Z",
+  "generated_at": "2026-04-17T11:32:51Z",
   "method": "hybrid_api_future_daily_average_plus_linear_fallback",
   "predictions": [
     {
@@ -15,23 +15,23 @@
     },
     {
       "date": "2026-04-20",
-      "predicted_temp_C": 22.18
+      "predicted_temp_C": 21.16
     },
     {
       "date": "2026-04-21",
-      "predicted_temp_C": 20.44
+      "predicted_temp_C": 21.16
     },
     {
       "date": "2026-04-22",
-      "predicted_temp_C": 18.7
+      "predicted_temp_C": 21.16
     },
     {
       "date": "2026-04-23",
-      "predicted_temp_C": 16.96
+      "predicted_temp_C": 21.16
     },
     {
       "date": "2026-04-24",
-      "predicted_temp_C": 15.22
+      "predicted_temp_C": 21.16
     }
   ]
 }
