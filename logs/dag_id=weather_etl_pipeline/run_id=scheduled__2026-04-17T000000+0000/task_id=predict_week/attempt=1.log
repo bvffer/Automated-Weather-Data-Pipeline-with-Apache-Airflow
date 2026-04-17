@@ -1,0 +1,5 @@
+{"timestamp":"2026-04-17T11:23:19.524272Z","level":"info","event":"DAG bundles loaded: dags-folder","logger":"airflow.dag_processing.bundles.manager.DagBundlesManager","filename":"manager.py","lineno":209}
+{"timestamp":"2026-04-17T11:23:19.525747Z","level":"info","event":"Filling up the DagBag from /opt/airflow/dags/weather_dag.py","logger":"airflow.dag_processing.dagbag.BundleDagBag","filename":"dagbag.py","lineno":469}
+{"timestamp":"2026-04-17T11:23:19.646045Z","level":"info","event":"predict_week: starting","logger":"task.stdout"}
+{"timestamp":"2026-04-17T11:23:19.653472Z","level":"info","event":"predict_week: wrote /opt/airflow/data/analytics/weather_forecast_7day_20260417T112319Z.json","logger":"task.stdout"}
+{"timestamp":"2026-04-17T11:23:19.653260Z","level":"info","event":"Done. Returned value was: None","logger":"airflow.task.operators.airflow.providers.standard.operators.python.PythonOperator","filename":"python.py","lineno":229}
