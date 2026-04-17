@@ -549,13 +549,30 @@ with DAG(
             history_avg.append(avg_d)
             h_j = h_j + 1
 
+        # choose anchor temperature from latest API-future day if available,
+        # otherwise use latest history day.
+        anchor_temp = None
+        latest_future_day = None
+        a_i = 0
+        while a_i < len(target_days):
+            d = target_days[a_i]
+            if d in predicted_days_map:
+                latest_future_day = d
+            a_i = a_i + 1
+        if latest_future_day is not None:
+            anchor_temp = float(predicted_days_map[latest_future_day])
+
         slope = 0.0
         intercept = 0.0
         n = len(history_avg)
         if n > 0:
-            if n == 1:
+            if anchor_temp is None:
+                anchor_temp = float(history_avg[n - 1])
+
+            # if history is too short, prefer a stable carry-forward baseline.
+            if n < 5:
                 slope = 0.0
-                intercept = float(history_avg[0])
+                intercept = float(anchor_temp)
             else:
                 sum_x = 0.0
                 sum_y = 0.0
@@ -574,7 +591,7 @@ with DAG(
                 denom = (float(n) * sum_x2) - (sum_x * sum_x)
                 if denom == 0:
                     slope = 0.0
-                    intercept = float(history_avg[n - 1])
+                    intercept = float(anchor_temp)
                 else:
                     slope = ((float(n) * sum_xy) - (sum_x * sum_y)) / denom
                     intercept = (sum_y - (slope * sum_x)) / float(n)
