@@ -3,6 +3,7 @@
 import json
 import runpy
 import sys
+from datetime import date
 from pathlib import Path
 from types import ModuleType, SimpleNamespace
 
@@ -43,7 +44,20 @@ def tasks(tmp_path, monkeypatch):
         monkeypatch.delenv(name, raising=False)
     monkeypatch.setenv("WEATHER_API_KEY", API_KEY)
     monkeypatch.chdir(tmp_path)
+    monkeypatch.syspath_prepend(str(DAG_FILE.parent))
     return SimpleNamespace(**runpy.run_path(str(DAG_FILE)))
+
+
+def test_forecast_prefers_api_days_and_fills_the_rest(tasks):
+    from weather_etl.forecast import forecast
+
+    daily = {f"2026-01-0{day}": float(day) for day in range(1, 7)}
+    from_api, from_trend, history = forecast({**daily, "2026-01-07": 30.0}, date(2026, 1, 6))
+
+    assert from_api == {"2026-01-07": 30.0}
+    assert len(history) == 6
+    assert from_trend["2026-01-08"] == 8.0
+    assert len(from_api) + len(from_trend) == 7
 
 
 def raw_files():

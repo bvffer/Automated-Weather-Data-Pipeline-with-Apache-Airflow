@@ -1,5 +1,7 @@
 # Automated Weather Data Pipeline with Apache Airflow
 
+[![Tests](https://github.com/bvffer/Automated-Weather-Data-Pipeline-with-Apache-Airflow/actions/workflows/tests.yml/badge.svg)](https://github.com/bvffer/Automated-Weather-Data-Pipeline-with-Apache-Airflow/actions/workflows/tests.yml)
+
 An Apache Airflow project that runs a weather ETL pipeline and generates a 7-day temperature forecast.
 
 The DAG is named `weather_etl_pipeline` and runs four tasks in order:
@@ -15,7 +17,14 @@ The DAG is named `weather_etl_pipeline` and runs four tasks in order:
 .
 |- config/
 |- dags/
-|  |- weather_dag.py
+|  |- weather_dag.py      Schedule and order of the tasks
+|  |- weather_etl/        The work of each task
+|     |- extract.py       Reads the weather API
+|     |- clean.py         Merges files, removes duplicates
+|     |- analyze.py       Minimum, maximum, average
+|     |- forecast.py      Next 7 days
+|     |- settings.py      Environment values and folders
+|- tests/
 |- data/
 |  |- raw/
 |  |- processed/

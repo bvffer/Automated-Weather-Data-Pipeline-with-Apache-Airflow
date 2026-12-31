@@ -10,3 +10,6 @@ __pycache__/
 
 # Data folders (not DAG files)
 data/
+
+# The steps used by weather_dag.py (not DAG files)
+weather_etl/

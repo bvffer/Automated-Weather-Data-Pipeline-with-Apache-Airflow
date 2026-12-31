@@ -1,7 +1,2 @@
-# requirements.txt
-# Minimal dependencies for the Weather Data Pipeline.
-# Install with: pip install -r requirements.txt
-
-pandas
+# Used by the DAG, already included in the Airflow image.
 requests
-duckdb
