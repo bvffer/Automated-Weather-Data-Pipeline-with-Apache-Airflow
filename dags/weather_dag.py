@@ -8,9 +8,6 @@ Pipeline stages:
     2. Clean    – Validate, deduplicate, and normalise the raw data.
     3. Analyze  – Aggregate and derive metrics; write results to the analytics store.
     4. Predict  – Build a simple 7-day forecast from a larger historical window.
-
-NOTE: This file is a scaffold. Task bodies are intentionally empty.
-      Add your implementation inside each task function when ready.
 """
 
 from datetime import datetime, timedelta
@@ -34,6 +31,15 @@ default_args = {
     "retry_delay": timedelta(minutes=5),
 }
 
+PROVIDER_PREFIXES = ('weather_raw_weatherapi_', 'weather_raw_openweathermap_')
+SAMPLE_PREFIX = 'weather_raw_sample_'
+
+
+def use_sample_data():
+    """True when the pipeline should run on generated data instead of the API."""
+    return os.environ.get('WEATHER_USE_SAMPLE_DATA', '').strip().lower() == 'true'
+
+
 # ---------------------------------------------------------------------------
 # DAG definition
 # ---------------------------------------------------------------------------
@@ -52,8 +58,11 @@ with DAG(
     # Purpose : Fetch raw weather data and save it to data/raw/.
     # -----------------------------------------------------------------------
     def extract():
-        """Fetch hourly weather data from a provider if configured, otherwise
-        generate synthetic data.
+        """Fetch hourly weather data from the configured provider.
+
+        Raises an error when the API key is missing or the request fails, so the
+        run is marked as failed instead of continuing with made-up readings.
+        Set `WEATHER_USE_SAMPLE_DATA=true` to try the pipeline without an API key.
 
         Supported providers: WeatherAPI (`weatherapi`) and OpenWeatherMap (`openweathermap`).
         Configure `WEATHER_API_KEY`, `WEATHER_QUERY`, `WEATHER_LAT`, and
@@ -79,7 +88,12 @@ with DAG(
         if forecast_days > 10:
             forecast_days = 10
 
-        if api_key and api_key != 'your_api_key_here':
+        if not use_sample_data():
+            if not api_key or api_key == 'your_api_key_here':
+                raise ValueError(
+                    'WEATHER_API_KEY is not set. Add it to .env, or set '
+                    'WEATHER_USE_SAMPLE_DATA=true to run with generated data.'
+                )
             try:
                 if provider == 'openweathermap':
                     url = 'https://api.openweathermap.org/data/2.5/onecall'
@@ -112,6 +126,8 @@ with DAG(
                                 records.append({'timestamp': ts, 'temperature_C': tnum})
                             i = i + 1
 
+                        if not records:
+                            raise RuntimeError('{} returned no hourly temperatures'.format(provider))
                         stamp = datetime.utcnow().strftime('%Y%m%dT%H%M%SZ')
                         out_file = os.path.join(raw_dir, 'weather_raw_openweathermap_{}.json'.format(stamp))
                         f = open(out_file, 'w')
@@ -121,6 +137,7 @@ with DAG(
                         return
                     else:
                         print('extract: provider request failed', resp.status_code, resp.text)
+                        raise RuntimeError('{} returned HTTP {}'.format(provider, resp.status_code))
                 elif provider == 'weatherapi' or provider == 'weatherapi.com':
                     url = 'https://api.weatherapi.com/v1/forecast.json'
                     if weather_query:
@@ -161,6 +178,8 @@ with DAG(
                                     records.append({'timestamp': ts, 'temperature_C': tnum, 'city': q_value})
                                 i2 = i2 + 1
                             day_index = day_index + 1
+                        if not records:
+                            raise RuntimeError('{} returned no hourly temperatures'.format(provider))
                         stamp = datetime.utcnow().strftime('%Y%m%dT%H%M%SZ')
                         out_file = os.path.join(raw_dir, 'weather_raw_weatherapi_{}.json'.format(stamp))
                         f = open(out_file, 'w')
@@ -170,16 +189,20 @@ with DAG(
                         return
                     else:
                         print('extract: provider request failed', resp.status_code, resp.text)
+                        raise RuntimeError('{} returned HTTP {}'.format(provider, resp.status_code))
                 else:
-                    print('extract: unknown provider', provider)
-            except Exception as e:
-                print('extract: exception calling provider API', str(e))
+                    raise ValueError('Unknown WEATHER_PROVIDER: {}'.format(provider))
+            except requests.RequestException as e:
+                # The message of the original error contains the URL with the API key.
+                raise RuntimeError(
+                    'Could not read data from {}: {}'.format(provider, type(e).__name__)
+                ) from None
 
-        # Fallback: synthetic data (same behaviour as before)
-        print('extract: using synthetic fallback')
+        # Sample data, only when WEATHER_USE_SAMPLE_DATA is true
+        print('extract: WEATHER_USE_SAMPLE_DATA is true, writing generated data')
         now = datetime.utcnow()
         stamp = now.strftime('%Y%m%dT%H%M%SZ')
-        out_file = os.path.join(raw_dir, 'weather_raw_{}.json'.format(stamp))
+        out_file = os.path.join(raw_dir, '{}{}.json'.format(SAMPLE_PREFIX, stamp))
 
         base_temp = 15.0
         records = []
@@ -229,10 +252,14 @@ with DAG(
         if max_files < 1:
             max_files = 1
 
+        # Real and generated readings are never mixed. Files written by older
+        # versions as weather_raw_<time>.json hold generated data and are skipped.
+        prefixes = (SAMPLE_PREFIX,) if use_sample_data() else PROVIDER_PREFIXES
+
         # collect raw json files with mtimes
         raw_files = []
         for name in os.listdir(raw_dir):
-            if not name.endswith('.json'):
+            if not name.startswith(prefixes) or not name.endswith('.json'):
                 continue
             path = os.path.join(raw_dir, name)
             try:
@@ -400,6 +427,7 @@ with DAG(
 
         summary = {
             'count': count,
+            'sample_data': use_sample_data(),
             'avg_temp_C': float(round(avg, 2)),
             'min_temp_C': min_temp,
             'max_temp_C': max_temp,

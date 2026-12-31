@@ -4,7 +4,7 @@ An Apache Airflow project that runs a weather ETL pipeline and generates a 7-day
 
 The DAG is named `weather_etl_pipeline` and runs four tasks in order:
 
-1. `extract` - fetches weather data from an API (or generates synthetic fallback data).
+1. `extract` - fetches weather data from an API. If the request fails, the run fails.
 2. `clean` - merges, deduplicates, and normalizes weather records.
 3. `analyze` - computes summary metrics (min/max/average/count).
 4. `predict_week` - generates a 7-day forecast using a hybrid strategy.
@@ -71,6 +71,7 @@ Key variables used by the DAG:
 - `WEATHER_LAT`: Latitude (used by OpenWeatherMap).
 - `WEATHER_LON`: Longitude (used by OpenWeatherMap).
 - `WEATHER_FORECAST_DAYS`: Number of forecast days to request from WeatherAPI (1-10).
+- `WEATHER_USE_SAMPLE_DATA`: Set to `true` to run on generated data without an API key.
 - `WEATHER_CLEAN_MAX_RAW_FILES`: Max number of recent raw files to merge during cleaning.
 
 Airflow and compose variables:
@@ -78,13 +79,16 @@ Airflow and compose variables:
 - `AIRFLOW_UID`: Container user id mapping.
 - `FERNET_KEY`: Required by Airflow.
 
-If `WEATHER_API_KEY` is missing or invalid, the pipeline falls back to synthetic weather data so the DAG still runs end-to-end.
+## When Something Fails
+
+- If `WEATHER_API_KEY` is missing or the API request fails, `extract` raises an error. Airflow retries it once after 5 minutes, then marks the run as failed. No data is made up.
+- To try the pipeline without an API key, set `WEATHER_USE_SAMPLE_DATA=true`. Generated files are named `weather_raw_sample_*.json`, are never mixed with real readings, and the summary contains `"sample_data": true`.
 
 ## Outputs
 
 Each DAG run writes artifacts to `data/`:
 
-- Raw extracts: `data/raw/weather_raw_*.json` (or provider-specific names)
+- Raw extracts: `data/raw/weather_raw_<provider>_*.json`
 - Cleaned output: `data/processed/weather_processed_*.csv`
 - Summary analytics: `data/analytics/weather_summary_*.json`
 - 7-day forecast: `data/analytics/weather_forecast_7day_*.json`
@@ -132,6 +136,15 @@ docker compose down -v
 - If services fail to start, run `docker compose logs` and check `.env` values.
 - If Airflow UI is unreachable, verify port `8080` is not in use.
 - If you do not see fresh output files, inspect task logs in `logs/` or Airflow UI.
+
+## Tests
+
+The tests replace Airflow with a small stand-in, so they run without installing it:
+
+```bash
+pip install pytest requests
+pytest tests
+```
 
 ## Security Note
 
